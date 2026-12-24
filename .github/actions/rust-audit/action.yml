@@ -5,6 +5,13 @@ runs:
   using: composite
   steps:
     - uses: actions/checkout@v7
+
+    # audit-check compiles cargo-audit from source unless it is already installed.
+    - name: Install cargo-audit
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-audit
+
     - uses: rustsec/audit-check@v2
       with:
         token: ${{ github.token }}
