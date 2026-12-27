@@ -130,7 +130,11 @@ jobs:
 
   build-binaries:
     needs: [check, audit, build-dashboard]
-    if: always() && !failure() && !cancelled()
+    # Test for success, not !failure(): a job that never gets a runner ends as
+    # `cancelled`, which failure() does not catch. The dashboard may be skipped.
+    if: >-
+      !cancelled() && needs.check.result == 'success' && needs.audit.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.build-dashboard.result)
     strategy:
       matrix:
         include:
@@ -147,7 +151,8 @@ jobs:
 
   github-release:
     needs: build-binaries
-    if: always() && !failure() && !cancelled()
+    # Every target must have built, or the release misses binaries and checksums.
+    if: ${{ !cancelled() && needs.build-binaries.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -160,7 +165,7 @@ jobs:
 
   publish-crates:
     needs: github-release
-    if: always() && !failure() && !cancelled() && inputs.publish-crates && !contains(github.ref_name, '-rc')
+    if: needs.github-release.result == 'success' && !cancelled() && inputs.publish-crates && !contains(github.ref_name, '-rc')
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -170,7 +175,7 @@ jobs:
 
   publish-homebrew:
     needs: github-release
-    if: always() && !failure() && !cancelled() && inputs.publish-homebrew && inputs.homebrew-install != '' && !contains(github.ref_name, '-rc')
+    if: needs.github-release.result == 'success' && !cancelled() && inputs.publish-homebrew && inputs.homebrew-install != '' && !contains(github.ref_name, '-rc')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -188,7 +193,7 @@ jobs:
 
   publish-docker:
     needs: github-release
-    if: always() && !failure() && !cancelled() && inputs.publish-docker && !contains(github.ref_name, '-rc')
+    if: needs.github-release.result == 'success' && !cancelled() && inputs.publish-docker && !contains(github.ref_name, '-rc')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -202,8 +207,8 @@ jobs:
           context: ${{ inputs.docker-context }}
 
   notify-matrix:
-    needs: [publish-crates, publish-homebrew, publish-docker]
-    if: always() && !failure() && !cancelled() && contains(fromJSON('["matrix", "both"]'), inputs.notify-provider)
+    needs: [github-release, publish-crates, publish-homebrew, publish-docker]
+    if: needs.github-release.result == 'success' && !failure() && !cancelled() && contains(fromJSON('["matrix", "both"]'), inputs.notify-provider)
     uses: $/.github/workflows/notify-matrix.yml
     with:
       append-changelog: true
@@ -215,8 +220,8 @@ jobs:
       MATRIX_ROOM_ID: ${{ secrets.MATRIX_ROOM_ID }}
 
   notify-discord:
-    needs: [publish-crates, publish-homebrew, publish-docker]
-    if: always() && !failure() && !cancelled() && contains(fromJSON('["discord", "both"]'), inputs.notify-provider)
+    needs: [github-release, publish-crates, publish-homebrew, publish-docker]
+    if: needs.github-release.result == 'success' && !failure() && !cancelled() && contains(fromJSON('["discord", "both"]'), inputs.notify-provider)
     uses: $/.github/workflows/notify-discord.yml
     with:
       append-changelog: true
@@ -239,7 +244,7 @@ jobs:
         publish-homebrew,
         publish-docker,
       ]
-    if: failure() && contains(fromJSON('["matrix", "both"]'), inputs.notify-provider)
+    if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && contains(fromJSON('["matrix", "both"]'), inputs.notify-provider)
     uses: $/.github/workflows/notify-matrix.yml
     with:
       alert: true
@@ -263,7 +268,7 @@ jobs:
         publish-homebrew,
         publish-docker,
       ]
-    if: failure() && contains(fromJSON('["discord", "both"]'), inputs.notify-provider)
+    if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && contains(fromJSON('["discord", "both"]'), inputs.notify-provider)
     uses: $/.github/workflows/notify-discord.yml
     with:
       alert: true
