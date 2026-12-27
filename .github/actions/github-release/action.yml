@@ -3,10 +3,7 @@ description: Build a release body with git-cliff and publish a GitHub release wi
 
 inputs:
   binary-name:
-    description: Binary file name produced by `cargo build --release` (used to name checksum.txt entries when Homebrew publishing is skipped)
-    required: true
-  publish-homebrew:
-    description: Whether the publish-homebrew job will run. It generates its own checksum.txt via homebrew-releaser, so this action skips generating one when it will.
+    description: Binary file name produced by `cargo build --release` (used to name checksum.txt entries)
     required: true
 
 runs:
@@ -32,8 +29,9 @@ runs:
         GITHUB_REPO: ${{ github.repository }}
         GITHUB_TOKEN: ${{ github.token }}
 
-    - name: Generate checksum.txt (Homebrew publish disabled)
-      if: inputs.publish-homebrew != 'true'
+    # Published together with the binaries: install scripts refuse to install
+    # without it, so it must not depend on a later job such as Homebrew.
+    - name: Generate checksum.txt
       shell: bash
       working-directory: artifacts
       run: |

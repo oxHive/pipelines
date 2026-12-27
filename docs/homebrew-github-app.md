@@ -1,6 +1,6 @@
 # HOMEBREW_TAP_TOKEN via GitHub App
 
-`rust-publish-homebrew` needs a token with `contents: write` on **two** repos: the Homebrew tap (default `oxhive/homebrew-tap`, to push the formula) and the calling repo itself (`Justintime50/homebrew-releaser` also uploads a `checksum.txt` back onto the calling repo's own GitHub release). Passed to `Justintime50/homebrew-releaser` as `github_token`. A long-lived PAT (`HOMEBREW_TAP_TOKEN` secret) works, but a GitHub App installation token is preferred — scoped, rotates per run, not tied to a person's account. The `rust-publish-homebrew` action mints the token itself when App credentials are supplied, so consumers don't need any extra jobs.
+`rust-publish-homebrew` needs a token for **two** repos: `contents: write` on the Homebrew tap (default `oxhive/homebrew-tap`, to push the formula) and read access to the calling repo (`Justintime50/homebrew-releaser` reads its latest release). Passed to `Justintime50/homebrew-releaser` as `github_token`. A long-lived PAT (`HOMEBREW_TAP_TOKEN` secret) works, but a GitHub App installation token is preferred — scoped, rotates per run, not tied to a person's account. The `rust-publish-homebrew` action mints the token itself when App credentials are supplied, so consumers don't need any extra jobs.
 
 ## Setup
 
