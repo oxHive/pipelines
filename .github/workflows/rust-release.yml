@@ -243,7 +243,15 @@ jobs:
         publish-homebrew,
         publish-docker,
       ]
-    if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && contains(fromJSON('["matrix", "both"]'), inputs.notify-provider)
+    # Test for "not success", not for failure or cancelled: a build that never got
+    # a runner matched neither here (oxHive/mynd run 52442823071). Any job before
+    # github-release that does not succeed leaves it skipped.
+    if: >-
+      !cancelled() && contains(fromJSON('["matrix", "both"]'), inputs.notify-provider)
+      && (needs.github-release.result != 'success'
+      || !contains(fromJSON('["success", "skipped"]'), needs.publish-crates.result)
+      || !contains(fromJSON('["success", "skipped"]'), needs.publish-homebrew.result)
+      || !contains(fromJSON('["success", "skipped"]'), needs.publish-docker.result))
     uses: $/.github/workflows/notify-matrix.yml
     with:
       alert: true
@@ -267,7 +275,13 @@ jobs:
         publish-homebrew,
         publish-docker,
       ]
-    if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && contains(fromJSON('["discord", "both"]'), inputs.notify-provider)
+    # Same condition as notify-failure-matrix.
+    if: >-
+      !cancelled() && contains(fromJSON('["discord", "both"]'), inputs.notify-provider)
+      && (needs.github-release.result != 'success'
+      || !contains(fromJSON('["success", "skipped"]'), needs.publish-crates.result)
+      || !contains(fromJSON('["success", "skipped"]'), needs.publish-homebrew.result)
+      || !contains(fromJSON('["success", "skipped"]'), needs.publish-docker.result))
     uses: $/.github/workflows/notify-discord.yml
     with:
       alert: true
